@@ -1,0 +1,39 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>数字芯片测试实验室</title>
+<style>body{font:17px/1.7 system-ui;max-width:880px;margin:5vh auto;padding:12px;color:#ebf1ff;background:#0b1624}button,select{background:#82e3ce;color:#112138;border:0;border-radius:8px;padding:10px;margin:4px;font:inherit;cursor:pointer}article{background:#162940;padding:20px;border-radius:16px;margin:20px 0}small,output{color:#82e3ce}b{display:inline-block;font:24px monospace;margin:4px;padding:12px;background:#30455a;border-radius:7px;text-align:center}b.high{background:#18725e}input,textarea{width:100%;box-sizing:border-box;accent-color:#82e3ce}textarea{background:#07101b;color:white;font:16px monospace;padding:12px}output{display:block;white-space:pre-wrap}span{font:16px monospace}</style>
+<small>LOGIC LAB　 /　 OFFLINE</small><h1>数字芯片测试实验室</h1>
+<select aria-label="芯片型号"></select><button id="run">播放</button><button id="next">下一步</button><button id="csv">导出向量</button>
+<article><span></span><p id="labels"></p><div id="in"></div><p id="outLabel"></p><div id="out"></div><input type=range min=0 aria-label="向量位置"></article>
+<h2>批量比对</h2><p>每行填写一组输出，保留前导零。默认填入参考值，替换为采样数据后再判定。</p>
+<textarea rows=5 aria-label="观测输出"></textarea>
+<button id="check">检查全部</button><button id="bad">翻转当前行首位</button><button id="restore">恢复参考值</button><output></output>
+<script src="lab.js"></script><script>
+const $=s=>document.querySelector(s),sel=$('select'),box=$('textarea'),slider=$('input');
+sel.innerHTML=Object.keys(chips).map(n=>'<option>'+n+'</option>').join('');
+let chip,i,timer;
+function draw(){
+ const [a,b]=chip.rows[i];
+ $('span').textContent=sel.value+'  /  '+(i+1)+' of '+chip.rows.length;
+ $('#labels').textContent='输入 · '+chip.input;
+ $('#outLabel').textContent='预期输出 · '+chip.output;
+ function line(bits,pins){return [...bits].map((x,j)=>'<b class="'+(x==='1'?'high':'')+'">'+x+'<br><small>P'+pins.split(' ')[j]+'</small></b>').join('')}
+ $('#in').innerHTML=line(a,chip.pins);$('#out').innerHTML=line(b,chip.out);slider.value=i;
+}
+function stop(){clearInterval(timer);timer=null;$('#run').textContent='播放'}
+function restore(){box.value=chip.rows.map(r=>r[1]).join('\n');$('output').textContent='参考数据已载入'}
+sel.onchange=()=>{stop();chip=chips[sel.value];i=0;slider.max=chip.rows.length-1;restore();draw()};
+slider.oninput=()=>{stop();i=+slider.value;draw()};
+function next(){i=(i+1)%chip.rows.length;draw()}
+$('#next').onclick=()=>{stop();next()};
+$('#run').onclick=()=>{if(timer)return stop();timer=setInterval(next,700);$('#run').textContent='暂停'};
+$('#restore').onclick=restore;
+$('#check').onclick=()=>{
+ try{
+ const errors=compare(sel.value,box.value.trim().split(/\r?\n/));
+ $('output').textContent=errors.length?'错误位数 '+errors.length+'，前 12 项\n'+errors.slice(0,12).map(e=>'第 '+e.row+' 行 · P'+e.pin+' 期望 '+e.expected+' 收到 '+e.actual).join('\n'):'全部匹配 · '+chip.rows.length+' 行';
+ }catch(e){$('output').textContent=e.message}
+};
+box.oninput=()=>{$('output').textContent='已编辑，待检查'};
+$('#bad').onclick=()=>{stop();const v=box.value.split('\n');if(v[i])v[i]=(v[i][0]==='0'?'1':'0')+v[i].slice(1);box.value=v.join('\n');$('#check').onclick()};
+$('#csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['input,expected\n'+chip.rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download=sel.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+sel.onchange();
+</script></html>
