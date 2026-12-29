@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ULN2003A 七路驱动实验</title>
+<style>
+body{background:#0a1928;color:#eaf4ff;max-width:900px;margin:4vh auto;padding:0 4%;font:16px/1.7 system-ui}
+h1{font-size:24px}a,.H{color:#81ebca}button{cursor:pointer;font:inherit;border:1px solid #446580;border-radius:7px;color:inherit;background:#17324a;padding:7px 13px}
+button:hover{border-color:white}button[aria-pressed=true]{background:#86ead2;color:#102337}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}table{width:100%;text-align:center;background:#10253a;border-collapse:collapse}td,th{border-bottom:1px solid #25425e;padding:7px 2px}th{font-size:14px}
+.X{color:#ffc179}.L{color:#9acaff}output{display:block;padding:14px;background:#17324a}small{color:#c4d4e4}
+@media(max-width:540px){body{font-size:14px}button{padding:7px}th{font-size:12px}}
+</style>
+<a href="index.html">返回数字芯片测试台</a><h1>ULN2003A · 高阻就等于高电平吗？</h1>
+<p>先看第一行。保持输入为 0，点一下上拉开关。驱动端始终是 Z，节点却从 X 变为 H。再把输入改成 1，看节点被拉低。</p>
+<nav><button id="reset">恢复初始</button><button id="all">全部上拉</button><button id="none">断开上拉</button><button id="walk">单路轮流导通</button></nav>
+<table><thead><tr><th>通道</th><th>输入脚</th><th>输入</th><th>外接上拉</th><th>输出脚</th><th>驱动端</th><th>节点</th></tr></thead><tbody id="rows"></tbody></table>
+<output id="summary" aria-live="polite"></output>
+<p>低电平 L 来自导通的下拉通路。高电平 H 来自外接上拉。Z 表示驱动端高阻，X 表示没有其他偏置时电平不确定。</p>
+<small>按 PDIP-16 编号，8 脚为公共发射极，9 脚 COM 接内部钳位二极管的公共端。只模拟稳态逻辑，忽略漏电、负载和饱和压降。</small>
+<script src="uln.js"></script><script>
+const el=id=>document.getElementById(id);
+let inputs=4,pulls=6,index=0;
+function draw(){
+ const data=channels(inputs,pulls);
+ el('rows').innerHTML=data.map(r=>'<tr><td>'+r.pin+'</td><td>'+r.pin+'B · '+r.pin+'</td><td><button data-pin="'+r.pin+'" data-type="input" aria-label="通道'+r.pin+'输入" aria-pressed="'+!!r.input+'">'+r.input+'</button></td><td><button data-pin="'+r.pin+'" data-type="pull" aria-label="通道'+r.pin+'上拉" aria-pressed="'+!!r.pull+'">'+(r.pull?'接入':'断开')+'</button></td><td>'+r.pin+'C · '+r.out+'</td><td>'+r.driver+'</td><td class="'+r.node+'">'+r.node+'</td></tr>').join('');
+ el('summary').textContent=['L','H','X'].map(k=>k+' 节点 '+data.filter(r=>r.node===k).length+' 路').join('　');
+}
+el('rows').onclick=e=>{
+ const {pin,type}=e.target.dataset;if(!pin)return;
+ if(type==='input')inputs^=1<<(pin-1);else pulls^=1<<(pin-1);
+ draw();el('rows').querySelector('[data-pin="'+pin+'"][data-type="'+type+'"]').focus({preventScroll:true});
+};
+el('all').onclick=()=>{pulls=127;draw()};
+el('none').onclick=()=>{pulls=0;draw()};
+el('walk').onclick=()=>{inputs=1<<index;index=(index+1)%7;draw()};
+el('reset').onclick=()=>{inputs=4;pulls=6;index=0;draw()};draw();
+</script></html>

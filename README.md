@@ -38,3 +38,7 @@
 ## 74LS192 计数实验
 
 解压后打开 [ls192.html](ls192.html)。选择 9 并置数，加一次后回到 0，再减一次回到 9。网页按最近操作优先显示，CSV 按执行顺序保存，输出拆成 QD 至 QA 四列。运行 `node test-ls192.cjs` 验证十种起始值各自的加减循环、反向和清零。仅用于合法 BCD 值的稳态教学，参照 [TI 双时钟计数器手册中 LS192 部分](https://www.ti.com/lit/ds/symlink/sn74ls193.pdf)。
+
+## ULN2003A 七路驱动与上拉实验
+
+解压后打开 [uln.html](uln.html)。每路可独立切换输入和上拉。输入低时驱动端为 Z，无外部偏置时节点为 X，接上拉后为 H。输入高时模型按导通下拉处理。运行 `node test-uln.cjs` 核对 128 × 128 组输入及上拉掩码。仅模拟稳态，不能推断实物带载能力。引脚参考 [TI ULN2003A 数据手册](https://www.ti.com/lit/ds/symlink/uln2003a.pdf)。
