@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>74LS192 加减计数</title><style>body{background:#102234;color:#edfaff;margin:5vh auto;padding:0 5%;max-width:790px;font:16px/1.7 system-ui}a,output{color:#7feacc}article{background:#19334c;padding:20px;border-radius:16px}output{display:block;font:600 34px monospace;margin:15px 0}button,select{background:#eef7fa;color:#112738;padding:10px;font:inherit;border:0;border-radius:6px;margin:4px;cursor:pointer}button:hover{background:#7feacc}pre{max-height:310px;overflow:auto;line-height:1.8}</style>
+<a href="index.html">返回测试台</a><h1>74LS192 · 十进制加减计数</h1>
+<article>当前值与 QD QC QB QA<output id="state"></output>
+<button id="up">加一 ↑</button><button id="down">减一 ↓</button><select id="digit" aria-label="预置数字"></select><button id="load">置数</button><button id="clear">清零</button></article>
+<p>先置数 9，再加一、减一。观察 1001 和 0000 之间的切换。加计数时 DN 保持高，UP 产生上升沿；减计数时交换两者。CLR 高有效，LOAD 低有效。</p>
+<button id="restart">重新实验</button><button id="save">导出 CSV</button>
+<pre id="log"></pre><p>最新操作排在上方。每步表示一次完整操作，仅模拟合法十进制值，忽略传播延迟及进借位脉冲。</p>
+<script src="ls192.js"></script><script>
+const el=id=>document.getElementById(id);
+let commands=[],rows;
+function add(op){
+ commands.push(op);rows=run192(commands);
+ const last=rows.at(-1);
+ el('state').textContent=last.q+'　·　'+last.bcd;
+ el('log').textContent='步次　操作　输出　十进制\n'+rows.slice().reverse().map(r=>r.step+'　'+r.op+'　'+r.bcd+'　'+r.q).join('\n');
+}
+el('digit').innerHTML='9876543210'.split('').map(x=>'<option>'+x+'</option>').join('');
+el('up').onclick=()=>add('UP');el('down').onclick=()=>add('DN');
+el('load').onclick=()=>add('L'+el('digit').value);el('clear').onclick=()=>add('CLR');
+el('restart').onclick=()=>{commands=[];add('CLR')};
+el('save').onclick=()=>{
+ const csv=['step,op,QD,QC,QB,QA,decimal',...rows.map(r=>[r.step,r.op,...r.bcd,r.q].join(','))];
+ const a=document.createElement('a');a.download='ls192.csv';
+ a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+add('CLR');
+</script></html>
