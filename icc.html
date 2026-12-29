@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICC · 电源电流读数检查</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.65 system-ui;background:#0c1928;color:#e7f1fa;max-width:1060px;padding:0 4%;margin:24px auto}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}a,.PASS{color:#83e8d1}
+section{display:grid;grid-template-columns:1fr 1.35fr;gap:14px;margin:20px 0}article{background:#15283f;border-radius:14px;padding:20px;min-width:0}
+input,textarea,button{border:1px solid #3f607c;background:#0c1c2d;color:inherit;border-radius:7px;font:inherit;padding:8px 10px;width:100%}textarea{resize:vertical;font:16px/1.7 monospace;margin-top:10px}
+label{flex:1;min-width:100px}button{width:auto;cursor:pointer}button:hover{border-color:#76e0c8}button:disabled{opacity:.5;cursor:default}#save{background:#81efd0;color:#102c31}small,p{color:#b7cce0}
+table{border-collapse:collapse;width:100%;text-align:left;margin:12px 0;font-size:15px}td,th{padding:7px 3px;border-bottom:1px solid #2a4059;overflow-wrap:anywhere}td:nth-child(2){font-family:monospace}td:first-child{color:#a4c2d9}
+nav{margin-bottom:13px}.HIGH,.INVALID,#err{color:#ff9d84}.LOW{color:#ffcf87}output{display:block;margin:10px 0;color:#9fe5f4}
+#rows{max-height:450px;overflow:auto}code{display:block;background:#102036;border-radius:9px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+@media(max-width:710px){section{grid-template-columns:1fr}article{padding:14px}h1{font-size:21px}body{font-size:14px}textarea{height:160px}}
+</style>
+<header><h1>ICC 电源电流检查</h1><a href="index.html">返回功能向量 ↗</a></header>
+<p>读数只在本机处理。样例用于演示判断条件，不能用来认定芯片合格。</p>
+<section><article>
+<nav><label>下限 / mA（不含）<input type="text" inputmode="decimal" id="min" value="0"></label>
+<label>上限 / mA（含）<input type="text" inputmode="decimal" id="max" value="7"></label></nav>
+<label>每行一条，带 uA、μA 或 mA<textarea id="data" rows="8" spellcheck="false"></textarea></label>
+<nav><button id="demo">载入模拟数据</button><button id="clear">清空</button></nav>
+<small>原始数据没有标明单位时，请先查仪器函数说明。最小分辨率 1 nA，空行跳过。</small>
+</article>
+<article>
+<nav><h2>按原始行号核对</h2><button id="save">导出 CSV ↓</button></nav>
+<p id="err" role="alert"></p><output id="summary"></output>
+<div id="rows"><table><thead><tr><th>行</th><th>电流 / mA</th><th>判定</th></tr></thead><tbody id="body"></tbody></table></div>
+<p>下限相等记为偏低，上限相等仍通过。无效行不参与电流判定，导出时单独标记 INVALID。</p>
+</article></section>
+<h2>为什么程序里有 × 0.001？</h2>
+<code>5200 μA × 0.001 = 5.2 mA</code>
+<p>当测量函数返回微安时，除以 1000 得到毫安。如果返回值已经是毫安，再乘一次就会小 1000 倍。这里保留原始精度，比较后再显示结果。</p>
+<script src="icc.js"></script><script>
+const $=id=>document.getElementById(id);
+const labels={PASS:'通过',LOW:'偏低',HIGH:'偏高',INVALID:'无效'};
+let rows=[];
+function draw(){
+  rows=[];$('err').textContent='';$('summary').textContent='';$('body').innerHTML='';$('save').disabled=true;
+  try{
+    rows=ICC.evaluate($('data').value,$('min').value,$('max').value);
+  }catch(e){$('err').textContent=e.message;return}
+  const counts={PASS:0,LOW:0,HIGH:0,INVALID:0};
+  $('body').innerHTML=rows.map(({line,status,na,reason})=>{
+    counts[status]++;
+    return '<tr><td>'+line+'</td><td>'+(reason||(na/1e6).toFixed(6))+'</td><td class="'+status+'">'+labels[status]+'</td></tr>';
+  }).join('');
+  $('summary').textContent=Object.keys(counts).map(k=>labels[k]+' '+counts[k]).join('　');
+  $('save').disabled=false;
+}
+for(const id of ['min','max','data'])$(id).oninput=draw;
+$('demo').onclick=()=>{
+  $('min').value='0';$('max').value='7';
+  $('data').value=['0 uA','5200 uA','5.2 mA','6999.999 μA','7000 uA','7.000001 mA','5800'].join('\n');draw();
+};
+$('clear').onclick=()=>{$('data').value='';draw()};
+$('save').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ICC.csv(rows)],{type:'text/csv'}));
+  a.download='icc-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('demo').onclick();
+</script></html>
