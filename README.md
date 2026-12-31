@@ -80,3 +80,9 @@
 双击 [pinlog.html](pinlog.html)，保留同目录的 `pinlog.js`。每行按脚号、正向电压、负向电压填写，支持中英文逗号或制表符，不加表头。示例中 1 脚重复、3 脚缺失、6 脚极性异常、13 脚越界。按原练习的打印筛选范围检查记录，跳过 8 和 9，不能由此推断机台是否施加过激励。参照 [TI ULN2003A 引脚定义](https://www.ti.com/lit/ds/symlink/uln2003a.pdf)，9 脚标为 COM。
 
 运行 `node test-pinlog.cjs` 复现检查，无需安装依赖。
+
+## 74LS192 进位与借位半拍回放
+
+双击 [pulse192.html](pulse192.html)，保留同目录的 `pulse192.js`。观察空闲、低相、上升沿后三个状态，逐一比对原 ls192.js 的完整脉冲结果。加计数从 9 回到 0 时 Q 为 0000，此时 12 脚已经恢复高电平。减计数从 0 回到 9 时 Q 为 1001，13 脚也已恢复高电平。参考 [TI LS192/193 手册中的 LS192](https://www.ti.com/lit/ds/symlink/sn74ls193.pdf)。仅演示 0 至 9 的正常 BCD 计数，不模拟毛刺、延迟或时钟重叠。
+
+运行 `node test-pulse192.cjs` 复现检查，无需安装依赖。
