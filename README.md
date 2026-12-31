@@ -56,3 +56,9 @@
 双击 [levels.html](levels.html)，保留同目录的 `levels.js`。练习从缺少 Y7 低电平读数开始。引脚 15 至 9 只有七路，最后一路是 7 脚。空值不按零处理。裕量取 min(低电平上限 − VOL, VOH − 高电平下限)，等于零也合格。使用自设教学门限与模拟读数，不作为实物验收依据。
 
 运行 `node test-levels.cjs` 复现检查，无需安装依赖。
+
+## 74HC160 计数与进位时序
+
+双击 [hc160.html](hc160.html)，保留同目录的 `hc160.js`。点击演示可回看 8、9、0 的变化。试着停在 9，分别关闭 CEP 和 CET，比对 TC 的变化。穷举 3200 组合法 BCD 状态与控制输入，另回放原有 25 组向量。参考 [Nexperia 74HC160 手册](https://assets.nexperia.com/documents/data-sheet/74HC160.pdf)，仅模拟逻辑事件，不表示传播延迟。
+
+运行 `node test-hc160.cjs` 复现检查，无需安装依赖。

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>74HC160 计数与进位时序 · 160 / CLOCK TRACE</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d202b;color:#eef4ef;margin:0 auto;padding:26px 5%;max-width:1080px;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
+nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{justify-content:space-between;border-bottom:1px solid #445562;padding-bottom:14px}
+a,output,.mint{color:#7aecd1}
+nav,output,table,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.3;margin:26px 0 8px}
+p{color:#bfd0d8;margin:6px 0 16px}
+button,input,select,textarea{color:inherit;background:#193341;border:1px solid #537182;border-radius:5px;padding:7px 12px;font:inherit}
+button,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#7aecd1;color:#091927}
+:focus-visible{outline:3px solid #ffc470}
+section{background:#081820;border-block:1px solid #47626d;padding:16px;margin:20px 0}
+output{display:block;font-size:18px;overflow-wrap:anywhere}
+.amber,[role=alert]{color:#ffbc75}
+svg{width:100%;display:block}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:7px 9px;border-bottom:1px solid #29424d;white-space:nowrap}
+th{color:#a6c4ce;font-weight:400}
+.scroll{overflow:auto}
+small{display:block;color:#b1c4cc;margin:20px 0}
+@media(max-width:600px){body{padding:14px}section{padding:10px}button,select{padding:7px}td,th{padding:6px}output{font-size:16px}}
+</style>
+<nav><b>160 / CLOCK TRACE</b><a href="index.html">返回主实验 ↗</a></nav>
+<h1>74HC160 计数与进位时序</h1>
+<p>把 8 置入计数器，再走两个上升沿。观察 9 出现时，关掉 CEP 或 CET 对进位的影响。</p>
+<div class="bar" id="switches"></div>
+<section><output id="state"></output><svg id="trace" viewBox="0 0 640 205" aria-label="从左至右显示最近十二次操作时的控制电平、计数和进位"></svg><small>每列对应一次操作。↑ 为时钟上升沿，· 为修改引脚。横向间隔不代表真实时间。</small></section>
+<div class="bar"><button id="tick">时钟 ↑</button><button id="demo">演示 8 → 9 → 0</button><button id="undo">撤销</button><button id="reset">重新开始</button></div>
+<div class="scroll"><table><thead><tr><th>操作</th><th>/MR /PE CEP CET</th><th>D</th><th>Q</th><th>TC</th><th>结果</th></tr></thead><tbody id="log"></tbody></table></div>
+<script src="hc160.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const keys=['mr','pe','cep','cet'];
+const start={mr:1,pe:1,cep:1,cet:1,d:8,q:0,tc:0,edge:false,why:'初始'};
+let records=[start];
+$('switches').innerHTML=keys.map(k=>'<button id="'+k+'"></button>').join('')+'<label>D <select id="dataIn">'+Array.from({length:10},(_,i)=>'<option>'+i+'</option>').join('')+'</select></label>';
+function add(p={},edge=false){
+ const prev=records.at(-1),v={...prev,...p,edge};
+ records.push({...v,...step160(prev.q,v)});draw();
+}
+function draw(){
+ const t=records.at(-1),last=records.slice(-12);
+ keys.forEach((k,i)=>{
+  $(k).textContent=['/MR','/PE','CEP','CET'][i]+' '+t[k];
+  $(k).setAttribute('aria-pressed',!!t[k]);
+ });
+ $('dataIn').value=t.d;$('undo').disabled=records.length===1;
+ $('state').textContent='Q = '+t.q+' ('+t.q.toString(2).padStart(4,'0')+')   ·   TC = '+t.tc+'   ·   '+t.why;
+ let g='';
+ [...keys,'q','tc'].forEach((k,j)=>{
+  const y=23+29*j;
+  g+='<text x="0" y="'+y+'">'+['/MR','/PE','CEP','CET','Q','TC'][j]+'</text>';
+  last.forEach((v,i)=>{
+   const x=66+i*47;
+   if(k==='q')g+='<text fill="#ffbc75" x="'+(x+16)+'" y="'+y+'">'+v.q+'</text>';
+   else g+='<path stroke="#7aecd1" stroke-width="2" d="M'+x+' '+(y-15*(i?last[i-1][k]:v[k]))+' V'+(y-15*v[k])+' h47"/>';
+   if(!j)g+='<text x="'+(x+16)+'" y="198">'+(v.edge?'↑':'·')+'</text>';
+  });
+ });
+ $('trace').innerHTML='<g fill="#bfd0d8" font-family="monospace" font-size="16">'+g+'</g>';
+ $('log').innerHTML=last.reverse().map(v=>'<tr><td>'+(v.edge?'↑':'·')+'</td><td>'+keys.map(k=>v[k]).join(' ')+'</td><td>'+v.d+'</td><td>'+v.q+'</td><td>'+v.tc+'</td><td>'+v.why+'</td></tr>').join('');
+}
+keys.forEach(k=>$(k).onclick=()=>add({[k]:1-records.at(-1)[k]}));
+$('dataIn').onchange=e=>add({d:+e.target.value});
+$('tick').onclick=()=>add({},true);
+$('undo').onclick=()=>{if(records.length>1)records.pop();draw()};
+$('reset').onclick=()=>{records=[start];draw()};
+$('demo').onclick=()=>{records=[start];add({pe:0});add({},true);add({pe:1});add({},true);add({cep:0});add({cet:0});add({cep:1,cet:1});add({},true)};
+draw();
+</script>
+</html>
