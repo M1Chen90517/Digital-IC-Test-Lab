@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CD4511B 锁存、消隐与字形对照 · 4511 / DISPLAY</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d202b;color:#eef4ef;margin:0 auto;padding:26px 5%;max-width:1080px;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
+nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{justify-content:space-between;border-bottom:1px solid #445562;padding-bottom:14px}
+a,output,.mint{color:#7aecd1}
+nav,output,table,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.3;margin:26px 0 8px}
+p{color:#bfd0d8;margin:6px 0 16px}
+button,input,select,textarea{color:inherit;background:#193341;border:1px solid #537182;border-radius:5px;padding:7px 12px;font:inherit}
+button,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#7aecd1;color:#091927}
+:focus-visible{outline:3px solid #ffc470}
+section{background:#081820;border-block:1px solid #47626d;padding:16px;margin:20px 0}
+output{display:block;font-size:18px;overflow-wrap:anywhere}
+.amber,[role=alert]{color:#ffbc75}
+svg{width:100%;display:block}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:7px 9px;border-bottom:1px solid #29424d;white-space:nowrap}
+th{color:#a6c4ce;font-weight:400}
+.scroll{overflow:auto}
+small{display:block;color:#b1c4cc;margin:20px 0}
+@media(max-width:600px){body{padding:14px}section{padding:10px}button,select{padding:7px}td,th{padding:6px}output{font-size:16px}}
+</style>
+<nav><b>4511 / DISPLAY</b><a href="index.html">返回主实验 ↗</a></nav>
+<h1>CD4511B 锁存、消隐与字形对照</h1>
+<p>选 6 看顶段，选 9 看底段。再锁住数字、切换输入，观察两个显示器何时一起更新。</p>
+<div class="bar"><label>输入 <select id="bcd"></select></label><button id="le">锁存 LE</button><button id="blank">消隐 /BL</button><button id="lamp">试灯 /LT</button></div>
+<section style="text-align:center"><output id="info"></output><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:18px 0"><div>CD4511B<svg viewBox="0 0 120 166" style="max-height:230px" id="ti"></svg><code id="seg1"></code></div><div>通用字形<svg viewBox="0 0 120 166" style="max-height:230px" id="std"></svg><code id="seg2"></code></div></div>
+<output id="diff"></output></section><p>段序 a b c d e f g。LE 为 0 时跟随输入，为 1 时保持。试灯优先于消隐，两者只覆盖显示。输入 10～15 时正常译码全灭。</p>
+<script src="latch4511.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let saved=6,le=0,bl=1,lt=1;
+$('bcd').innerHTML=Array.from({length:16},(_,i)=>'<option value="'+i+'">'+i+' · '+i.toString(2).padStart(4,'0')+'</option>').join('');
+$('bcd').value=6;
+function digit(id,bits){
+ const lines=['30 14H90','98 22V74','98 92V144','30 152H90','22 92V144','22 22V74','30 83H90'];
+ $(id).innerHTML=lines.map((line,i)=>'<path d="M'+line+'" stroke-width="11" stroke-linecap="round" stroke="'+(bits[i]==='0'?'#19313b':'#7aecd1')+'"/>').join('');
+}
+function display(){
+ const data=+ $('bcd').value,r=decode4511(saved,data,le,bl,lt);
+ saved=r.value;
+ digit('ti',r.ti);digit('std',r.std);
+ $('seg1').textContent=r.ti;$('seg2').textContent=r.std;
+ $('info').textContent='输入 '+data+' · 内部 '+saved+' · '+(!lt?'试灯':!bl?'消隐':saved>9?'无效 BCD':le?'已锁存':'跟随输入');
+ $('diff').textContent=r.ti===r.std?'当前输出相同':saved===6?'6 的顶段 a 未点亮':'9 的底段 d 未点亮';
+ for(const [id,v,label] of [['le',le,'锁存 LE'],['blank',bl,'消隐 /BL'],['lamp',lt,'试灯 /LT']]){
+  $(id).textContent=label+' = '+v;$(id).setAttribute('aria-pressed',id==='le'?!!v:!v);
+ }
+}
+$('bcd').onchange=display;
+$('le').onclick=()=>{le^=1;display()};
+$('blank').onclick=()=>{bl^=1;display()};
+$('lamp').onclick=()=>{lt^=1;display()};
+display();
+</script>
+</html>

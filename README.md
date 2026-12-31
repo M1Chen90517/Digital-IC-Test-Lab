@@ -62,3 +62,9 @@
 双击 [hc160.html](hc160.html)，保留同目录的 `hc160.js`。点击演示可回看 8、9、0 的变化。试着停在 9，分别关闭 CEP 和 CET，比对 TC 的变化。穷举 3200 组合法 BCD 状态与控制输入，另回放原有 25 组向量。参考 [Nexperia 74HC160 手册](https://assets.nexperia.com/documents/data-sheet/74HC160.pdf)，仅模拟逻辑事件，不表示传播延迟。
 
 运行 `node test-hc160.cjs` 复现检查，无需安装依赖。
+
+## CD4511B 锁存、消隐与字形对照
+
+双击 [latch4511.html](latch4511.html)，保留同目录的 `latch4511.js`。左侧按 [TI CD4511B 手册第 4 页真值表](https://www.ti.com/lit/ds/symlink/cd4511b.pdf)显示，右侧沿用仓库原有的通用字形。按 abcdefg 排列，左侧 6 为 0011111、9 为 1110011，分别少亮 a 段和 d 段。对照两者，区分正常字形差异和段故障。锁存在 LE 低时透明，置高后保持已有输入。只模拟稳态逻辑，未模拟建立时间和保持时间。
+
+运行 `node test-latch4511.cjs` 复现检查，无需安装依赖。
