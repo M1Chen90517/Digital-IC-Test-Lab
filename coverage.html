@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八个地址全测过，还漏了什么？ · 74HC138 / FAULT LAB</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d202b;color:#eef4ef;margin:0 auto;padding:26px 5%;max-width:1080px;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
+nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{justify-content:space-between;border-bottom:1px solid #445562;padding-bottom:14px}
+a,output,.mint{color:#7aecd1}
+nav,output,table,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.3;margin:26px 0 8px}
+p{color:#bfd0d8;margin:6px 0 16px}
+button,input,select,textarea{color:inherit;background:#193341;border:1px solid #537182;border-radius:5px;padding:7px 12px;font:inherit}
+button,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#7aecd1;color:#091927}
+:focus-visible{outline:3px solid #ffc470}
+section{background:#081820;border-block:1px solid #47626d;padding:16px;margin:20px 0}
+output{display:block;font-size:18px;overflow-wrap:anywhere}
+.amber,[role=alert]{color:#ffbc75}
+svg{width:100%;display:block}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:7px 9px;border-bottom:1px solid #29424d;white-space:nowrap}
+th{color:#a6c4ce;font-weight:400}
+.scroll{overflow:auto}
+small{display:block;color:#b1c4cc;margin:20px 0}
+@media(max-width:600px){body{padding:14px}section{padding:10px}button,select{padding:7px}td,th{padding:6px}output{font-size:16px}}
+</style>
+<nav><b>74HC138 / FAULT LAB</b><a href="index.html">返回主实验 ↗</a></nav>
+<h1>八个地址全测过，还漏了什么？</h1>
+<p>每次只让一根信号线固定为 0 或 1。若任何一路输出与正常值不同，这条向量就能检出该故障。</p>
+<div class="bar"><button id="base">仅测八个地址</button><button id="add">补齐使能测试</button><button id="all">全部 64 组</button><button id="clear">清空</button></div>
+<section>
+<output id="score" aria-live="polite"></output>
+<p id="miss" class="amber"></p>
+<div id="matrix"></div>
+<small>列为信号名和物理脚号，行为固定电平。点击矩阵中的格子，查看能暴露故障的输入。</small>
+<label>指定故障 <select id="fault"></select></label>
+<p id="hint"></p><output id="explain"></output>
+</section>
+<h2>手选输入向量</h2>
+<p>行首为 G1 /G2B /G2A，列为 C B A。绿色为已选，橙色下划线标记能检出当前故障的组合。</p>
+<div class="scroll"><table id="grid"></table></div>
+<small>只讨论静态二进制单线固定故障，覆盖率不代表器件合格率。未模拟传播延迟、内部节点、开路和短路。</small>
+<style>
+#matrix{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:16px}
+#matrix button{display:block;width:100%;font:15px/1.4 Consolas,monospace;padding:6px 1px;margin-top:5px}
+#matrix div{text-align:center;font-size:14px}
+#matrix [aria-pressed=true]{outline:2px solid white;background:#244255;color:white}
+#matrix button:hover{color:#081820}
+#grid button{width:100%;min-width:44px;padding:4px}
+#grid .detect{box-shadow:inset 0 -4px #f89f46}
+@media(max-width:600px){#matrix{grid-template-columns:repeat(3,1fr)}}
+</style>
+<script src="coverage.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const fmt=(x,w)=>x.toString(2).padStart(w,'0');
+let chosen=new Set(addresses);
+$('fault').innerHTML=faults.map((f,i)=>'<option value="'+i+'">'+f.name+' 固定 '+f.value+'</option>').join('');
+$('fault').value='11';
+$('grid').innerHTML='<tr><th>使能 / 地址</th>'+addresses.map(i=>'<th>'+fmt(i-32,3)+'</th>').join('')+'</tr>'+
+  addresses.map((_,r)=>'<tr><th>'+fmt(r,3)+'</th>'+addresses.map((_,c)=>{
+    const i=r*8+c;
+    return '<td><button id="v'+i+'" aria-label="输入 '+fmt(i,6)+'">'+i+'</button></td>';
+  }).join('')+'</tr>').join('');
+function draw(){
+  const {results,count}=coverage(chosen);
+  $('score').textContent=chosen.size+' 组输入　检出 '+count+' / 28　'+(100*count/28).toFixed(1)+'%';
+  const missing=results.filter(r=>!r.hits.length);
+  $('miss').textContent=missing.length?'漏测 '+missing.map(r=>r.fault.name+'='+r.fault.value).join('、'):'所有 28 种单线故障都有检出向量。';
+  const current=+$('fault').value;
+  $('matrix').innerHTML=nets.map((name,i)=>'<div>'+name+' · P'+pins[i]+[0,1].map(v=>{
+    const j=2*i+v, seen=results[j].hits.length;
+    return '<button data-id="'+j+'" class="'+(seen?'mint':'amber')+'" aria-pressed="'+(current===j)+'" aria-label="'+name+' 固定 '+v+'">'+v+' '+(seen?'已检':'漏测')+'</button>';
+  }).join('')+'</div>').join('');
+  const {fault,hits}=results[current];
+  const detects=[];
+  for(let i=0;i<64;i++){
+    const b=$('v'+i),hit=decode(i)!==inject(i,fault);
+    if(hit) detects.push(i);
+    b.classList.toggle('detect',hit);b.setAttribute('aria-pressed',chosen.has(i));
+  }
+  const v=hits[0]??detects[0];
+  $('hint').textContent='可检出的 '+detects.length+' 组中已选 '+hits.length+' 组。'+(hits.length?'举例':'试试加入')+'编号 '+v+'。';
+  $('explain').textContent=fmt(v,6)+'　正常 '+fmt(decode(v),8)+'　故障 '+fmt(inject(v,fault),8)+'（Y7…Y0）';
+}
+$('matrix').onclick=e=>{if(e.target.dataset.id!==undefined){$('fault').value=e.target.dataset.id;draw();$('matrix').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+$('grid').onclick=e=>{if(e.target.tagName!=='BUTTON')return;const v=+e.target.id.slice(1);if(chosen.has(v))chosen.delete(v);else chosen.add(v);draw()};
+$('fault').onchange=draw;
+for(const [id,set] of Object.entries({base:addresses,add:minimal,all:Array.from({length:64},(_,i)=>i),clear:[]})){
+  $(id).onclick=()=>{chosen=new Set(set);draw()};
+}
+draw();
+</script>
+</html>
