@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>74LS00 与非门测点与漏检 · 00 / PROBE MAP</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d202b;color:#eef4ef;margin:0 auto;padding:26px 5%;max-width:1080px;font:16px/1.65 "Microsoft YaHei",system-ui,sans-serif}
+nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{justify-content:space-between;border-bottom:1px solid #445562;padding-bottom:14px}
+a,output,.mint{color:#7aecd1}
+nav,output,table,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.3;margin:26px 0 8px}
+p{color:#bfd0d8;margin:6px 0 16px}
+button,input,select,textarea{color:inherit;background:#193341;border:1px solid #537182;border-radius:5px;padding:7px 12px;font:inherit}
+button,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#7aecd1;color:#091927}
+:focus-visible{outline:3px solid #ffc470}
+section{background:#081820;border-block:1px solid #47626d;padding:16px;margin:20px 0}
+output{display:block;font-size:18px;overflow-wrap:anywhere}
+.amber,[role=alert]{color:#ffbc75}
+svg{width:100%;display:block}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:7px 9px;border-bottom:1px solid #29424d;white-space:nowrap}
+th{color:#a6c4ce;font-weight:400}
+.scroll{overflow:auto}
+small{display:block;color:#b1c4cc;margin:20px 0}
+@media(max-width:600px){body{padding:14px}section{padding:10px}button,select{padding:7px}td,th{padding:6px}output{font-size:16px}}
+</style>
+<nav><b>00 / PROBE MAP</b><a href="index.html">返回主实验 ↗</a></nav>
+<h1>74LS00 与非门测点与漏检</h1>
+<p>输入都正确，输出就一定正确吗？试着让 6 脚恒高，对照只读输入和逐路比较输出的结果。</p>
+<div class="bar"><label>模拟故障 <select id="fault"></select></label><button id="wrong">只读输入</button><button id="right">读取输出</button></div>
+<section><output id="status"></output><div class="scroll"><table><thead><tr><th>AB × 4</th><th>预期 Y</th><th>实际 Y</th><th>读取</th><th>异常脚</th></tr></thead><tbody id="cycles"></tbody></table></div>
+<p style="margin-top:1em">Y 的排列顺序为 3、6、8、11 脚。模拟器同时展示实际值，判定只使用所选测点。</p></section>
+<h2>只测部分输出会怎样？</h2><div id="probe" class="bar"></div><section><output id="coverage"></output><p id="miss"></p></section><small>仅考虑一个输出恒低或恒高，输入驱动理想。读到输入仅能核对激励，不能判定输出合格。这里不模拟具体机台对错误通道的处理。</small>
+<script src="nandprobe.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const faultName=f=>f?f.pin+' 脚恒'+(f.value?'高':'低'):'无故障';
+$('fault').innerHTML=[null,...failures].map((f,i)=>'<option value="'+i+'">'+faultName(f)+'</option>').join('');
+$('fault').value=4;
+$('probe').innerHTML=outs.map((p,i)=>'<button id="p'+p+'">'+gatePins[i].join(', ')+' → '+p+'</button>').join('');
+let selected=[];
+function refresh(){
+ const f=failures[Number($('fault').value)-1],r=probe00(selected,f);
+ $('cycles').innerHTML=r.map(s=>'<tr><td>'+s.ab+'</td><td>'+s.expected+'</td><td>'+s.actual+'</td><td>'+s.sample+'</td><td class="amber">'+(s.bad.join(',')||'—')+'</td></tr>').join('');
+ $('status').textContent=r.some(s=>s.bad.length)?'已发现输出异常':!selected.length?'未检查任何输出，无法判定':selected.length<4?'已测输出符合，仍有未测通道':'四路均符合真值表';
+ const miss=failures.filter(t=>probe00(selected,t).every(v=>!v.bad.length));
+ $('coverage').textContent='检出 '+(8-miss.length)+' / 8 种单输出固定故障';
+ $('miss').textContent=miss.length?'漏检 '+miss.map(faultName).join('、'):'四个输出均覆盖恒高、恒低故障。';
+ outs.forEach(p=>$('p'+p).setAttribute('aria-pressed',selected.includes(p)));
+ $('wrong').setAttribute('aria-pressed',!selected.length);
+ $('right').setAttribute('aria-pressed',selected.length===4);
+}
+outs.forEach(p=>$('p'+p).onclick=()=>{selected=selected.includes(p)?selected.filter(x=>x!==p):[...selected,p];refresh()});
+$('wrong').onclick=()=>{selected=[];refresh()};
+$('right').onclick=()=>{selected=outs.slice();refresh()};
+$('fault').onchange=refresh;refresh();
+</script>
+</html>
